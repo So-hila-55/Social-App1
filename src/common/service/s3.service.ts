@@ -14,15 +14,27 @@ import {
   AWS_SECRET_ACCESS_KEY,
   AWS_BUCKET_NAME,
 } from "../../config/config.service";
+import { AppError } from "../utils/globalErrorHandling";
 
 class S3Service {
-  private client = new S3Client({
-    region: AWS_REGION,
-    credentials: {
-      accessKeyId: AWS_ACCESS_KEY_ID,
-      secretAccessKey: AWS_SECRET_ACCESS_KEY,
-    },
-  });
+  private _client?: S3Client;
+
+  
+  private get client(): S3Client {
+    if (!AWS_ACCESS_KEY_ID || !AWS_SECRET_ACCESS_KEY || !AWS_BUCKET_NAME) {
+      throw new AppError("File storage (S3) is not configured", 503);
+    }
+    if (!this._client) {
+      this._client = new S3Client({
+        region: AWS_REGION,
+        credentials: {
+          accessKeyId: AWS_ACCESS_KEY_ID,
+          secretAccessKey: AWS_SECRET_ACCESS_KEY,
+        },
+      });
+    }
+    return this._client;
+  }
 
   async createSignedUrl({
     fileName,
