@@ -1,4 +1,5 @@
 
+
 import mongoose, { Types, Model } from "mongoose";
 
 export interface IToken {

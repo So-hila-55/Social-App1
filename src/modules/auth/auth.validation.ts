@@ -69,3 +69,9 @@ export const refreshTokenSchema = {
     refreshToken: z.string().min(1),
   }),
 };
+
+export const googleLoginSchema = {
+  body: z.strictObject({
+    idToken: z.string().min(1),
+  }),
+};

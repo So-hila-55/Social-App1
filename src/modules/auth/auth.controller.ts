@@ -8,6 +8,7 @@ import {
   signUpSchema,
   confirmEmailSchema,
   loginSchema,
+  googleLoginSchema,
   refreshTokenSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
@@ -19,6 +20,7 @@ router.post("/signup", Validation(signUpSchema), authService.signUp);
 router.patch("/confirm-email", Validation(confirmEmailSchema), authService.confirmEmail);
 
 router.post("/login", Validation(loginSchema), authService.login);
+router.post("/google", Validation(googleLoginSchema), authService.loginWithGoogle);
 router.post("/refresh-token", Validation(refreshTokenSchema), authService.refreshToken);
 router.post("/logout", authentication, authService.logout);
 router.post("/logout-all", authentication, authService.logoutAll);

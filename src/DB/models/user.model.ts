@@ -2,6 +2,10 @@
 
 import mongoose, { Types, HydratedDocument, Model } from "mongoose";
 import { hashSync } from "bcrypt";
+import { TokenModel } from "./token.model";
+import { PostModel } from "./post.model";
+import { AppError } from "../../common/utils/globalErrorHandling";
+
 import {
   GenderEnum,
   RoleEnum,
@@ -10,7 +14,7 @@ import {
 } from "../../common/enum/user.enum";
 
 interface IOtp {
-  code: string;      
+  code: string;
   expiresAt: Date;
 }
 
@@ -74,12 +78,33 @@ const userSchema = new mongoose.Schema<IUser>(
   }
 );
 
-userSchema.index({ fName: "text", lName: "text" }); // للـ search
+userSchema.index({ fName: "text", lName: "text" }); 
+
+// ================= Hooks =================
 
 userSchema.pre("save", function () {
   if (this.password && this.isModified("password")) {
     this.password = hashSync(this.password, 12);
   }
+  if (!this.isNew && this.isModified("email")) {
+    this.isConfirmed = false;
+  }
+});
+
+
+userSchema.post("save", function (error: any, _doc: any, next: (err?: Error) => void) {
+  if (error?.code === 11000) return next(new AppError("Email already exists", 409));
+  next(error);
+});
+
+
+userSchema.pre("deleteOne", { document: true, query: false }, async function () {
+  await TokenModel.deleteMany({ userId: this._id });
+  await PostModel.deleteMany({ createdBy: this._id });
+  await (this.constructor as Model<IUser>).updateMany(
+    {},
+    { $pull: { followers: this._id, following: this._id } }
+  );
 });
 
 export const UserModel =

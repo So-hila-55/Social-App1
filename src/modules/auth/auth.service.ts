@@ -1,6 +1,7 @@
 
 import type { Request, Response } from "express";
 import { hash, compare } from "bcrypt";
+import { OAuth2Client } from "google-auth-library";
 import { UserModel } from "../../DB/models/user.model";
 import { TokenModel } from "../../DB/models/token.model";
 import { ProviderEnum } from "../../common/enum/user.enum";
@@ -8,6 +9,7 @@ import { sendEmail } from "../../common/service/sendEmail";
 import { generateOtp } from "../../common/utils/otp";
 import { generateTokens, verifyRefreshToken } from "../../common/utils/token";
 import { AppError } from "../../common/utils/globalErrorHandling";
+import { GOOGLE_CLIENT_ID } from "../../config/config.service";
 
 const OTP_TTL = 10 * 60 * 1000; 
 
@@ -69,6 +71,52 @@ class AuthService {
     }
     if (!user.isConfirmed) {
       throw new AppError("Please confirm your email first", 403);
+    }
+
+    const tokens = await generateTokens(user);
+    return res.status(200).json({ message: "Done", data: tokens });
+  };
+
+  loginWithGoogle = async (req: Request, res: Response) => {
+    const { idToken } = req.body;
+    const client = new OAuth2Client(GOOGLE_CLIENT_ID);
+
+    let payload;
+    try {
+      const ticket = await client.verifyIdToken({
+        idToken,
+        audience: GOOGLE_CLIENT_ID,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new AppError("Invalid Google token", 401);
+    }
+
+    if (!payload?.email || !payload.email_verified) {
+      throw new AppError("Google email is not verified", 401);
+    }
+
+    let user = await UserModel.findOne({ email: payload.email });
+
+    
+    if (user && user.provider !== ProviderEnum.google) {
+      throw new AppError("Email already registered, please login with password", 409);
+    }
+
+    if (!user) {
+      const fix = (name?: string) => {
+        const n = (name || "").trim().slice(0, 20);
+        return n.length >= 3 ? n : "User";
+      };
+
+      user = await UserModel.create({
+        fName: fix(payload.given_name),
+        lName: fix(payload.family_name),
+        email: payload.email,
+        provider: ProviderEnum.google,
+        isConfirmed: true,
+        profileImage: payload.picture,
+      });
     }
 
     const tokens = await generateTokens(user);
